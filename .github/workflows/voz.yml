@@ -1,0 +1,51 @@
+name: Voz do Nino (gerar audios)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [pt-BR, es]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Instalar Kokoro
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          python3 -m venv ~/v && ~/v/bin/pip install -q kokoro-onnx
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -sSL -o kokoro-v1.0.onnx $B/kokoro-v1.0.onnx
+          curl -sSL -o voices-v1.0.bin $B/voices-v1.0.bin
+      - name: Gerar frases
+        run: ~/v/bin/python voz-src/voz.py gen ${{ matrix.lang }} ${{ matrix.shard }} 8
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: voz-${{ matrix.lang }}-${{ matrix.shard }}
+          path: out/
+          retention-days: 3
+  pack:
+    needs: gen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: voz-*
+          merge-multiple: true
+      - name: Montar pacotes por aula
+        run: python3 voz-src/voz.py pack
+      - name: Publicar no site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voz
+          git commit -q -m "Voz do Nino: pacotes de audio por aula" || echo "sem mudancas"
+          git push
