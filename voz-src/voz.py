@@ -15,6 +15,10 @@ def b36(n):
         n, r = divmod(n, 36); o = s[r] + o
         if n == 0: return o
 def key(t): return b36(fnv(t, 2166136261)) + b36(fnv(t, 3735928559))
+def knorm(t):  # igual ao keyNorm do app: ignora separador de milhar e tipo de espaço
+    t = re.sub(r'(\d)[.,\s\u00a0\u202f](?=\d{3}(?!\d))', r'\1', t)
+    return re.sub(r'[\s\u00a0\u202f]+', ' ', t).strip()
+def nkey(t): return key(knorm(t))
 KEEP = {'CETES', 'UDIS', 'ANSES', 'LECAP', 'SEDESA', 'BADLAR', 'TAMAR', 'SOFR', 'FOMO', 'IPCA', 'SELIC', 'PIX', 'OK'}
 def norm(t, lang):
     pt = lang == 'pt-BR'
@@ -53,7 +57,9 @@ def pack():
             for t in segs:
                 f = os.path.join('out', lang, key(t) + '.ogg')
                 if not os.path.exists(f): miss += 1; continue
-                b = open(f, 'rb').read(); idx[key(t)] = [len(data), len(b)]; data += b
+                k2 = nkey(t)
+                if k2 in idx: continue
+                b = open(f, 'rb').read(); idx[k2] = [len(data), len(b)]; data += b
             h = json.dumps(idx, separators=(',', ':')).encode()
             blob = struct.pack('<I', len(h)) + h + bytes(data)
             open(os.path.join(d, p + '.bin'), 'wb').write(blob); tot += len(blob)
