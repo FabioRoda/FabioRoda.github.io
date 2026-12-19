@@ -1,10 +1,16 @@
 name: Voz do Nino (gerar audios)
 on:
   workflow_dispatch:
+    inputs:
+      from_run:
+        description: 'Reaproveitar os áudios de uma execução anterior (ID). Vazio = gerar tudo de novo.'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
   gen:
+    if: ${{ inputs.from_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -30,9 +36,11 @@ jobs:
           retention-days: 3
   pack:
     needs: gen
+    if: ${{ always() && (needs.gen.result == 'success' || needs.gen.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/download-artifact@v4
@@ -40,6 +48,8 @@ jobs:
           path: out
           pattern: voz-*
           merge-multiple: true
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Montar pacotes por aula
         run: python3 voz-src/voz.py pack
       - name: Publicar no site
