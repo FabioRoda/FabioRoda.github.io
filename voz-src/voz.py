@@ -19,13 +19,16 @@ def knorm(t):  # igual ao keyNorm do app: ignora separador de milhar e tipo de e
     t = re.sub(r'(\d)[.,\s\u00a0\u202f](?=\d{3}(?!\d))', r'\1', t)
     return re.sub(r'[\s\u00a0\u202f]+', ' ', t).strip()
 def nkey(t): return key(knorm(t))
-KEEP = {'CETES', 'UDIS', 'ANSES', 'LECAP', 'SEDESA', 'BADLAR', 'TAMAR', 'SOFR', 'FOMO', 'IPCA', 'SELIC', 'PIX', 'OK'}
+KEEP = {'CETES', 'UDIS', 'ANSES', 'LECAP', 'SEDESA', 'BADLAR', 'TAMAR', 'SOFR', 'FOMO', 'IPCA', 'SELIC', 'PIX', 'OK', 'RIF', 'RUC', 'NIT', 'RUS', 'DNIT', 'SAT', 'SAR', 'FEL', 'ROP', 'IESS', 'ONAT', 'DIDA', 'IVU', 'DUI', 'DACO', 'OCIF', 'SURI', 'SIN', 'FOPA'}
 def norm(t, lang):
     pt = lang == 'pt-BR'
     t = t.replace('\u00a0', ' ').replace('\u202f', ' ')
     num = lambda s: re.sub(r'[.,](?=\d{3}\b)', '', s)
-    cur = ({'R$': 'reais', 'US$': 'dólares', '$': ''} if pt else {'R$': 'reales', 'US$': 'dólares', '$': 'pesos'})
-    t = re.sub(r'(US\$|R\$|\$)\s?(\d+(?:[.,]\d+)*)', lambda m: num(m.group(2)) + ((' ' + cur[m.group(1)]) if cur[m.group(1)] else ''), t)
+    base = {'R$': 'reais', 'US$': 'dólares', '$': ''} if pt else {'R$': 'reales', 'US$': 'dólares', '$': 'pesos', 'RD$': 'pesos', 'C$': 'córdobas', 'S/': 'soles', 'Bs': 'bolivianos', '₲': 'guaraníes', '₡': 'colones', 'Q': 'quetzales', 'L': 'lempiras'}
+    def money(m):
+        c = base.get(m.group(1), ''); big = m.group(3) or ''
+        return num(m.group(2)) + big + ((' de ' if big else ' ') + c if c else '')
+    t = re.sub(r'(?<![A-Za-z])(RD\$|US\$|R\$|C\$|S/|Bs|₲|₡|Q|L|\$)\s?(\d+(?:[.,]\d+)*)( millones| mil millones)?', money, t)
     t = re.sub(r'(\d+(?:[.,]\d+)*)\s?€', lambda m: num(m.group(1)) + ' euros', t)
     t = re.sub(r'\b(\d{1,3}(?:[.,]\d{3})+)\b', lambda m: num(m.group(1)), t)
     t = t.replace('%', ' por cento' if pt else ' por ciento')
